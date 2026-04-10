@@ -1,0 +1,37 @@
+#!/sbin/openrc-run
+# OpenRC init script for sc-fprintd
+
+description="Fingerprint verification daemon (libfprint)"
+
+: ${SC_FPRINTD_USER:=root}
+: ${SC_FPRINTD_BINARY:=/usr/local/bin/sc-fprintd}
+: ${SC_FPRINTD_PIDFILE:=/run/sc-fprintd.pid}
+
+command="${SC_FPRINTD_BINARY}"
+command_background=true
+command_user="${SC_FPRINTD_USER}"
+pidfile="${SC_FPRINTD_PIDFILE}"
+
+start_stop_daemon_args="--env XDG_RUNTIME_DIR=/run/user/$(id -u ${SC_FPRINTD_USER})"
+
+depend() {
+    need localmount
+    after udev
+}
+
+start_pre() {
+    # ensure XDG_RUNTIME_DIR exists
+    local uid=$(id -u ${SC_FPRINTD_USER})
+    local rtdir="/run/user/${uid}"
+    if [ ! -d "${rtdir}" ]; then
+        mkdir -p "${rtdir}"
+        chown "${SC_FPRINTD_USER}" "${rtdir}"
+        chmod 0700 "${rtdir}"
+    fi
+}
+
+stop_post() {
+    # clean up stale socket
+    local uid=$(id -u ${SC_FPRINTD_USER})
+    rm -f "/run/user/${uid}/sc-fprintd.sock"
+}
